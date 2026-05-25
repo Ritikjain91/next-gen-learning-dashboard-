@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next-Gen Learning Dashboard
 
-## Getting Started
+A futuristic, hardware-accelerated student dashboard built with Next.js App Router, Framer Motion, and Tailwind CSS. This prototype demonstrates advanced animation techniques, zero-layout-shift design, and component modularity without external data dependencies.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Tech Stack
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Technology | Purpose |
+|---|---|
+| **Next.js 16** | App Router framework with Server/Client Component architecture |
+| **React 19** | UI library with concurrent features |
+| **TypeScript** | Type safety across all components |
+| **Tailwind CSS v4** | Utility-first styling with CSS-first configuration |
+| **Framer Motion** | Hardware-accelerated animations with spring physics |
+| **Lucide React** | Consistent, tree-shakeable icon system |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architectural Choices
 
-## Learn More
+### Single-Page Design (No Routing)
 
-To learn more about Next.js, take a look at the following resources:
+The assessment explicitly requested **one page only** — no multi-page routing, no navigation between views. The sidebar navigation items use local React state (`useState`) to trigger the `layoutId` highlight animation, but they do not route anywhere. This keeps the bundle minimal and the architecture focused on the Bento grid presentation.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Server vs. Client Component Split
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Component | Type | Reason |
+|---|---|---|
+| `page.tsx` | `'use client'` | Top-level orchestrator; needs Framer Motion `motion` wrappers for staggered entrance |
+| `layout.tsx` | Server Component | Pure structural shell; no interactivity or browser APIs |
+| `Sidebar` | `'use client'` | Requires `useState` for collapse/expand, `useEffect` for responsive resize listener, and `layoutId` animations |
+| `HeroTile`, `CourseTile`, `ActivityTile` | `'use client'` | All require `whileHover` spring animations and Framer Motion variants |
+| `ProgressBar` | `'use client'` | Animates `scaleX` via Framer Motion `motion.div` |
 
-## Deploy on Vercel
+**Why not Server Components for tiles?** Framer Motion requires the React render cycle to animate. Server Components execute once on the server and emit static HTML — they cannot re-render, measure DOM nodes, or animate. Every interactive element (hover states, entrance stagger, progress bar fill) must be a Client Component.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Zero Layout Shift Guarantee
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+All animations use **only** `transform` and `opacity`. No `width`, `height`, `margin`, or `padding` animations.
+
+| Animation | Property | Details |
+|---|---|---|
+| Entrance stagger | `translateY(24px → 0)` + `opacity` | `motion.section` variants with `staggerChildren: 0.08` |
+| Card hover | `scale(1.02)` | `whileHover` with spring physics (`stiffness: 300`, `damping: 20`) |
+| Progress bar | `scaleX(0 → 1)` | `originX: 0` to animate from left; never touches `width` |
+| Sidebar highlight | `layoutId` | Physical snapping motion via shared layout animation |
+| Sidebar collapse | `transition-[width]` | CSS transition on width only; content fades via `opacity` |
+
+### Spring Physics Over Easing
+
+Every interactive animation uses `type: "spring"` rather than CSS `ease` or `cubic-bezier`. Spring physics produce natural, physical motion that feels "buttery" because they simulate mass, stiffness, and damping rather than fixed-duration curves.
+
+```typescript
+transition: { type: 'spring', stiffness: 300, damping: 20 }
